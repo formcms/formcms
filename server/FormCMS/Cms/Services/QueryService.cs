@@ -532,9 +532,20 @@ public sealed class QueryService(
         });
     }
 
+    //Draft/unpublished data and schema must only be reachable by admin users.
+    //Strip the preview/sandbox query keys for anonymous or non-privileged callers
+    //so the public query API cannot expose unpublished content.
+    private void RestrictSpecialQueryKeys(StrArgs args)
+    {
+        if (identityService.GetUserAccess()?.CanAccessAdmin == true) return;
+        args.Remove(SpecialQueryKeys.Preview.ToString().Camelize());
+        args.Remove(SpecialQueryKeys.Sandbox.ToString().Camelize());
+    }
+
     private async Task<LoadedQuery> FromSavedQuery(
         string name, StrArgs args, CancellationToken token = default)
     {
+        RestrictSpecialQueryKeys(args);
         var status = PublicationStatusHelper.GetSchemaStatus(args);
         var query = await schemaSvc.GetSetCacheByName(name, status, token);
         query.VerifyVariable(args);
